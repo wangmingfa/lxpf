@@ -1,5 +1,7 @@
 # lxpf
 
+> 本仓库由 `wangmingfa/liuxing-lang` 的 `packages/lxpf` 拆分而来，可独立使用；平台设计稿仍保留在主仓库 `docs/design/`。
+
 `lxpf` 是流星语言的**平台原语薄层（L0）**：把操作系统的窗口、输入事件、送帧、字体、剪贴板、文件对话框和无障碍能力封装成 lx 可调用的 FFI 接口。它不提供控件、布局或编辑器逻辑，只负责“和系统打交道”。
 
 ## 在架构中的位置
@@ -11,7 +13,7 @@
 packages/lxui（纯 lx UI 框架：Widget / 布局 / 事件分发 / 绘制 / ui DSL）
         │
         ▼
-packages/lxpf（平台薄层：FFI 声明 + C shim）
+lxpf（本仓库：平台薄层 FFI 声明 + C shim）
         │  macOS: Cocoa / CoreText / FileManager
         ▼
 操作系统
@@ -45,14 +47,13 @@ FFI 约定：字符串和 `Vec<T>` 返回值由 C 侧给出视图或 C 字符串
 
 ## 快速开始
 
-在仓库根目录（先按需 `source env.sh`）：
+在仓库根目录（需要 PATH 上有 `lx` 编译器，或用 `LX_BIN` 指定二进制）：
 
 ```sh
 # 运行平台原语冒烟示例（macOS 会短暂创建窗口）
-./target/debug/lx run packages/lxpf/examples/platform_demo/main.lx
+lx run examples/platform_demo/main.lx
 
-# 相关回归测试
-cargo test -p lx --test platform_ffi --test linc
+# 平台 FFI 回归测试仍放在主仓库 liuxing-lang 的 crates/lx/tests/platform_ffi.rs（本仓作为其子模块挂载）
 ```
 
 在业务包中使用：
@@ -87,7 +88,7 @@ let _ = window_destroy(window)
 - `a11y` 目前只做注册表与索引校验，未绑定 NSACCESSIBILITY/AT-SPI/UIA；其余 macOS 平台事件/窗口/IME 能力已齐备。
 - 已知缺口统一记录在仓库 `.agents/TASKS.md`，代码内对应位置保留 `TODO` 注释。
 
-相关文档：`../../docs/design/流星语言lxui设计-v1.md`（§7.23、§7.29、§7.30 等平台层设计）、`../../docs/design/流星语言Winc复刻设计-v1.md`（§6 缺口表）。
+相关文档（主仓库）：[`流星语言lxui设计-v1.md`](https://github.com/wangmingfa/liuxing-lang/blob/main/docs/design/流星语言lxui设计-v1.md)（§7.23、§7.29、§7.30 等平台层设计）、[`流星语言Winc复刻设计-v1.md`](https://github.com/wangmingfa/liuxing-lang/blob/main/docs/design/流星语言Winc复刻设计-v1.md)（§6 缺口表）。
 
 `proc_terminate` 对应 C 符号 `lxpf_proc_kill`；lx 内建子进程 API 已占用 `proc_kill` 这个名字，lx 侧导出名因此改用 `proc_terminate`。
 - `lxpf::font`：新增 `font_load_weighted(path, weight)`、`font_load_system_ui()` 与 `font_text_ascent(font, text)`，供 Linc 加载 SF Pro Regular / SF Mono Regular 并按基线对齐渲染。
@@ -102,4 +103,4 @@ let _ = window_destroy(window)
 - 多窗口扩展（macOS 已实现，其它平台 stub）：`window_create_panel(...)` 或 `window_create_ex_native_wrap(flags = ...)` 创建独立面板，样式位见 `WIN_FLAG_*`（无边框、可缩放/移动、置顶、非激活、透明、点击穿透、附着父窗、失活隐藏、打开聚焦、带系统标题栏、副窗）。
 - 窗口控制：`window_show/window_hide/window_focus/window_is_visible/window_set_size/window_set_always_on_top/window_set_ignores_mouse/window_level/window_is_main/window_is_borderless/window_is_transparent/window_has_focus/window_attach_parent/window_main`。
 - 多窗口事件：`wait_event_any(timeout_ms)` / `poll_event_any()` 返回任意窗口事件，`event_window()` / `event_owner` 给出事件源窗口；旧 `wait_event(window, timeout)` 仍可用。`EVENT_WINDOW_CLOSE` 表示副窗被原生关闭，宿主负责 `window_destroy`；关闭副窗不会清除主窗口状态。
-- 验证：`./target/debug/lx run packages/lxpf/examples/window_e2e/main.lx`（含主窗 + 独立面板属性/附着/显隐/销毁断言）。
+- 端到端验证示例 `window_e2e` 需要真实渲染，已随 lxui 一起放在 [`wangmingfa/lxui`](https://github.com/wangmingfa/lxui) 的 `examples/window_e2e/`。
